@@ -1,103 +1,54 @@
 # reclaim
 
-Conservatively find bulky, stale junk (`node_modules`, Python virtualenvs, old Downloads installers) and **move it to a quarantine folder**. Default is **dry-run**. Nothing is deleted. Restore is a first-class command.
+扫描体积大、较久未用的目录（`node_modules`、Python 虚拟环境、Downloads 里的旧安装包等），可选移到隔离区。
 
-安全地找出体积大、长期不用的垃圾目录（`node_modules`、Python 虚拟环境、Downloads 里过期的安装包），**移动到隔离区**而不是删除。默认 **dry-run**。支持按清单恢复。
+## 安装
 
-## Why / 为什么
-
-Disk cleanup tools are easy to make dangerous. **Safety is the product**: reclaim never `rm -rf`s your files, never touches system paths, and never flags `.ssh`, `.gnupg`, Photos libraries, or `.git`.
-
-清理工具很容易误删。**安全就是产品本身**：reclaim 不会 `rm -rf`，不会碰系统目录，也不会把 `.ssh`、`.gnupg`、照片库或 `.git` 当成垃圾。
-
-## Install / 安装
+Python 3.11+。无第三方运行时依赖。
 
 ```bash
-python3 -m pip install -e ".[dev]"
+pip install .
 ```
 
-Requires Python 3.11+. No runtime dependencies beyond the standard library.
-
-需要 Python 3.11+。运行时只有标准库。
-
-## Usage / 用法
+或：
 
 ```bash
-# Dry-run (default): report only, move nothing
+pip install git+https://github.com/Aufuben/reclaim.git
+```
+
+## 用法
+
+默认 dry-run，只打印结果。`--apply` 必须同时给 `--quarantine`。
+
+```bash
 reclaim scan ~
-
-# Scan Downloads and quarantine matches
 reclaim scan ~/Downloads --apply --quarantine ~/.reclaim-quarantine
-
-# Put files back from the manifest
 reclaim restore ~/.reclaim-quarantine
 ```
 
-```text
-KIND            SIZE     LAST USED   PATH
-node_modules    1.2 GB   40d ago     /Users/you/code/app/node_modules
-old-installer   210 MB   180d ago    /Users/you/Downloads/OldIDE.dmg
+`--apply` 在隔离区写入 `manifest.json`。`restore` 按清单移回原路径；原路径已存在则跳过。
 
-2 item(s), 1.41 GB reclaimable
-Dry-run (default). Nothing was moved.
-```
+默认会标出名为 `node_modules`、`.venv`、`venv`、`__pycache__` 的目录，以及 Downloads 里哈希重复或超过 `--older-than` 天（默认 90）的 `*.dmg` / `*.pkg` / `*.exe` / `*.zip`。
 
-Results are sorted by **size × staleness** (last opened or modified). Sizes are human-readable.
+## 选项
 
-结果按 **体积 × 陈旧程度**（最近打开/修改时间）排序，并显示人类可读大小。
-
-### Flags / 参数
-
-| Flag | Default | Meaning |
+| 参数 | 默认 | 含义 |
 | --- | --- | --- |
-| `--apply` | off | Move matches. Requires `--quarantine`. |
-| `--quarantine PATH` | none | Destination for moved items + `manifest.json`. |
-| `--older-than DAYS` | `90` | Only flag `*.dmg` / `*.pkg` / `*.exe` / `*.zip` in Downloads this old. |
-| `--include-target` | off | Also flag Rust `target/debug`. |
-| `--pip-cache` | off | Opt in: `/.cache/pip` under the scan root. |
-| `--huggingface-cache` | off | Opt in: `/.cache/huggingface`. |
-| `--homebrew-cache` | off | Opt in: `Library/Caches/Homebrew` (never wholesale `~/Library`). |
-| `--json` | off | Machine-readable output. |
+| `--apply` | 关 | 移动匹配项（必须配 `--quarantine`） |
+| `--quarantine PATH` | 无 | 隔离目录 |
+| `--older-than DAYS` | `90` | Downloads 安装包/压缩包的年龄阈值 |
+| `--include-target` | 关 | 同时标出 Rust `target/debug` |
+| `--pip-cache` | 关 | 扫描根下的 `.cache/pip` |
+| `--huggingface-cache` | 关 | 扫描根下的 `.cache/huggingface` |
+| `--homebrew-cache` | 关 | 扫描根下的 `Library/Caches/Homebrew` |
+| `--json` | 关 | JSON 输出 |
 
-## What it looks for / 扫描范围
+不扫描 `/`、`/System`、`/usr`、`/bin`，以及 `.ssh`、`.gnupg`、`.git`、Photos 资料库。
 
-**Default (conservative)**
+## English
 
-- Directories named `node_modules`, `.venv`, `venv`, `__pycache__`
-- Duplicate installers in `Downloads` (same file hash; keeps the newest)
-- `*.dmg`, `*.pkg`, `*.exe`, `*.zip` in `Downloads` older than 90 days
+Find bulky, stale junk and optionally move it to a quarantine folder. Default is dry-run. Restore with `reclaim restore DIR`.
 
-**Opt-in only**
+## 许可
 
-- pip / Hugging Face caches
-- Homebrew caches
-- Rust `target/debug`
-
-**Never flagged / never walked as junk**
-
-- `.ssh`, `.gnupg`, `.git`
-- macOS Photos libraries (`*.photoslibrary`)
-- macOS user `Library` as a whole
-- The quarantine directory itself
-- `/`, `/System`, `/usr`, `/bin` (operation refused)
-
-## Restore / 恢复
-
-`--apply` writes `manifest.json` inside the quarantine directory. `reclaim restore` reads that manifest and moves each item back to `original_path`. Existing destinations are skipped, not overwritten.
-
-`--apply` 会在隔离区写入 `manifest.json`。`reclaim restore` 按清单移回原路径。若原路径已存在则跳过，绝不覆盖。
-
-## Tests / 测试
-
-Tests use an isolated fake home under `tmp_path`. They never scan your real `$HOME`.
-
-测试只用临时目录里的假 home，**不会扫描真实用户目录**。
-
-```bash
-python3 -m pip install -e ".[dev]"
-python3 -m pytest
-```
-
-## License
-
-[MIT](LICENSE)
+MIT
