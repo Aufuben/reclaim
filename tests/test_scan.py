@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import os
+import time
 from pathlib import Path
+
+import pytest
 
 from reclaim.models import ScanOptions
 from reclaim.scan import scan
@@ -55,3 +59,22 @@ def test_human_size_on_candidates(fake_home: Path) -> None:
     results = scan(fake_home)
     dmg = next(item for item in results if item.path.name.endswith(".dmg"))
     assert "B" in dmg.human_size or "KB" in dmg.human_size or "MB" in dmg.human_size
+
+
+def test_old_installer_still_flagged_when_hashing_touches_atime(
+    fake_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from reclaim import scan as scan_mod
+
+    original = scan_mod._file_sha256
+
+    def hash_and_touch_atime(path: Path, chunk_size: int = 1024 * 1024) -> str | None:
+        digest = original(path, chunk_size=chunk_size)
+        st = path.stat()
+        os.utime(path, (time.time(), st.st_mtime))
+        return digest
+
+    monkeypatch.setattr(scan_mod, "_file_sha256", hash_and_touch_atime)
+    results = scan(fake_home)
+    names = {item.path.name for item in results}
+    assert "OldInstaller.dmg" in names

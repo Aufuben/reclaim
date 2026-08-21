@@ -15,8 +15,14 @@ from reclaim.safety import (
 from reclaim.sizes import last_used_timestamp, path_size, reclaim_score
 
 
-def _candidate(path: Path, kind: str, now: float) -> Candidate:
-    last_used = last_used_timestamp(path)
+def _candidate(
+    path: Path,
+    kind: str,
+    now: float,
+    last_used: float | None = None,
+) -> Candidate:
+    if last_used is None:
+        last_used = last_used_timestamp(path)
     size_bytes = path_size(path)
     return Candidate(
         path=path,
@@ -61,9 +67,13 @@ def _classify_installers(
     if not files:
         return []
 
+    # Snapshot atime/mtime *before* hashing. Reading contents updates atime on
+    # Linux (including GitHub Actions), which would make old installers look new.
+    timed = [(path, last_used_timestamp(path)) for path in files]
+
     hashed: list[tuple[Path, str | None, float]] = []
-    for path in files:
-        hashed.append((path, _file_sha256(path), last_used_timestamp(path)))
+    for path, last_used in timed:
+        hashed.append((path, _file_sha256(path), last_used))
 
     by_hash: dict[str, list[tuple[Path, float]]] = {}
     for path, digest, last_used in hashed:
@@ -82,18 +92,19 @@ def _classify_installers(
 
     out: list[Candidate] = []
     seen: set[Path] = set()
-    for path in files:
+    for path, last_used in timed:
         resolved = path.resolve()
         if resolved in seen:
             continue
         seen.add(resolved)
         if path in duplicate_paths:
-            out.append(_candidate(path, "duplicate-installer", now))
+            out.append(
+                _candidate(path, "duplicate-installer", now, last_used=last_used)
+            )
             continue
-        last_used = last_used_timestamp(path)
         age_days = (now - last_used) / 86400.0
         if age_days >= options.older_than_days:
-            out.append(_candidate(path, "old-installer", now))
+            out.append(_candidate(path, "old-installer", now, last_used=last_used))
     return out
 
 
