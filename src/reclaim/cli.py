@@ -81,6 +81,11 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         help="Quarantine directory that contains manifest.json",
     )
+
+    sub.add_parser(
+        "gui",
+        help="Open a local window to scan, quarantine, and restore",
+    )
     return parser
 
 
@@ -200,6 +205,10 @@ def main(argv: list[str] | None = None) -> int:
             rc = _cmd_scan(args)
         elif args.command == "restore":
             rc = _cmd_restore(args)
+        elif args.command == "gui":
+            from reclaim.gui import launch
+
+            rc = launch()
         else:
             parser.print_help()
             rc = 2

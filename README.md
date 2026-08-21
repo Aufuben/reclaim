@@ -45,6 +45,14 @@ reclaim restore ~/.reclaim-quarantine
 
 不扫描 `/`、`/System`、`/usr`、`/bin`，以及 `.ssh`、`.gnupg`、`.git`、Photos 资料库。
 
+## 图形界面
+
+可选本地窗口（需本机 Python 带 tkinter）。扫描路径（输入）和隔离目录（输出）始终显示绝对路径。默认只预览；移入隔离区需单独确认。还原使用隔离目录。
+
+```bash
+reclaim gui
+```
+
 ## English
 
 Find bulky, stale junk and optionally move it to a quarantine folder. Default is dry-run. Restore with `reclaim restore DIR`.
